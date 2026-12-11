@@ -107,13 +107,7 @@ useEffect(()=>{
                     },
                 };
                 const normalizedEmail = email.trim().toLowerCase();
-                const response = await axiosPublic.get("/users");
-                let account = response.data.find((item) => item.email.toLowerCase() === normalizedEmail);
-                if (account) {
-                    account = { ...account, password: "demo123", displayName: account.name };
-                } else {
-                    account = accounts[normalizedEmail];
-                }
+                let account = accounts[normalizedEmail];
                 const sampleMatch = normalizedEmail.match(/^sample(1[0-4]|[1-9])@demo\.parceltrackr\.test$/);
                 if (!account && sampleMatch) {
                     const sampleIndex = Number(sampleMatch[1]) - 1;
@@ -123,6 +117,23 @@ useEffect(()=>{
                         role: sampleIndex < 3 ? "DeliveryMen" : "User",
                         photoURL: `https://i.pravatar.cc/160?img=${20 + sampleIndex}`,
                     };
+                }
+                if (!account) {
+                    try {
+                        const response = await axiosPublic.get("/users");
+                        const remoteAccount = response.data.find(
+                            (item) => item.email?.toLowerCase() === normalizedEmail
+                        );
+                        if (remoteAccount) {
+                            account = {
+                                ...remoteAccount,
+                                password: "demo123",
+                                displayName: remoteAccount.name,
+                            };
+                        }
+                    } catch (error) {
+                        console.warn("Demo user API unavailable; using built-in demo accounts.", error);
+                    }
                 }
                 if (!account || account.password !== password) {
                     throw new Error("Invalid demo account or password.");

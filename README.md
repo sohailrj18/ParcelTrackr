@@ -3,7 +3,7 @@
 An advanced and dynamic Parcel Management System built using the MERN stack. This platform enables seamless parcel bookings, efficient parcel assignment, and real-time parcel delivery tracking.
 
 ## Live Site URL
-[Parcel Management System](https://parceltrackr-24489.web.app/)
+[Deploy on Vercel](https://vercel.com/new)
 
 ## Admin Credentials
 - **Username:** admin5@gmail.com
