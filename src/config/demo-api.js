@@ -93,6 +93,27 @@ const demoParcels = [
     },
 ];
 
+const demoFeedback = [
+    {
+        _id: "demo-review-1",
+        user_name: "Demo Customer",
+        user_image: "https://i.pravatar.cc/160?img=32",
+        rating: 5,
+        feedback: "Fast, friendly, and the parcel arrived safely.",
+        deliveryMenId: "demo-driver",
+        feedbackDate: dateAgo(1),
+    },
+    {
+        _id: "demo-review-2",
+        user_name: "Jamie Chen",
+        user_image: "https://i.pravatar.cc/160?img=47",
+        rating: 4,
+        feedback: "Great delivery experience.",
+        deliveryMenId: "demo-driver",
+        feedbackDate: dateAgo(3),
+    },
+];
+
 export const demoData = {
     users: demoUsers,
     parcels: demoParcels,
@@ -151,7 +172,23 @@ export const createDemoAdapter = (config) => {
     } else if (method === "get" && path === "/chartData") {
         data = [];
     } else if (method === "get" && path === "/feedback") {
-        data = [];
+        data = demoFeedback;
+    } else if (method === "post" && path === "/feedback") {
+        let review = {};
+        try {
+            review = typeof config.data === "string"
+                ? JSON.parse(config.data)
+                : (config.data || {});
+        } catch (error) {
+            console.error("Could not read demo feedback.", error);
+        }
+        const newReview = {
+            ...review,
+            _id: `demo-review-${Date.now()}`,
+            deliveryMenId: "demo-driver",
+        };
+        demoFeedback.unshift(newReview);
+        data = { insertedId: newReview._id };
     } else if (method === "get" && path.startsWith("/payments/")) {
         data = [];
     } else if (method === "post" && path === "/jwt") {
