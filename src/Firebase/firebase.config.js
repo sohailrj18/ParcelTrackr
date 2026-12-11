@@ -1,7 +1,9 @@
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 
-export const demoMode = import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE !== "false";
+export const demoMode =
+    import.meta.env.VITE_DEMO_MODE === "true" ||
+    (import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE !== "false");
 
 const firebaseConfig = {
     apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
