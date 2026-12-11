@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply font-inter;
+}
+
+.scrollbar-hidden {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
+@layer base {
+  html[data-theme="light"] {
+    --text-color: #111827; /*Dark Gray for Light Mode */
+  }
+  html[data-theme="dark"] {
+    --text-color: #e1e5ef; /* Soft White for Dark Mode */
+    --bg-color: #0f182c;
+  }
+  body {
+    color: var(--text-color);
+     background-color: var(--bg-color);
+  }
+}
