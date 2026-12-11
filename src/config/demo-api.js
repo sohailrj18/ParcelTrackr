@@ -1,4 +1,4 @@
-const demoUsers = [
+const seedDemoUsers = [
     {
         _id: "demo-admin",
         name: "Demo Administrator",
@@ -32,7 +32,7 @@ const dateAgo = (days) => {
     return date.toISOString().slice(0, 10);
 };
 
-const demoParcels = [
+const seedDemoParcels = [
     {
         _id: "DD001",
         name: "Demo Customer",
@@ -93,7 +93,7 @@ const demoParcels = [
     },
 ];
 
-const demoFeedback = [
+const seedDemoFeedback = [
     {
         _id: "demo-review-1",
         user_name: "Demo Customer",
@@ -114,6 +114,44 @@ const demoFeedback = [
     },
 ];
 
+const DEMO_STORAGE_KEY = "parceltrackr-live-demo-data";
+
+const readDemoData = () => {
+    if (typeof localStorage === "undefined") {
+        return { users: seedDemoUsers, parcels: seedDemoParcels, feedback: seedDemoFeedback };
+    }
+    try {
+        const saved = JSON.parse(localStorage.getItem(DEMO_STORAGE_KEY));
+        if (saved?.users && saved?.parcels && saved?.feedback) return saved;
+    } catch (error) {
+        console.error("Could not read saved demo data.", error);
+    }
+    return { users: seedDemoUsers, parcels: seedDemoParcels, feedback: seedDemoFeedback };
+};
+
+const savedDemoData = readDemoData();
+let demoUsers = savedDemoData.users;
+let demoParcels = savedDemoData.parcels;
+let demoFeedback = savedDemoData.feedback;
+
+const saveDemoData = () => {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify({
+        users: demoUsers,
+        parcels: demoParcels,
+        feedback: demoFeedback,
+    }));
+};
+
+const parseRequestData = (config) => {
+    try {
+        return typeof config.data === "string" ? JSON.parse(config.data) : (config.data || {});
+    } catch (error) {
+        console.error("Could not read demo request data.", error);
+        return {};
+    }
+};
+
 export const demoData = {
     users: demoUsers,
     parcels: demoParcels,
@@ -124,6 +162,7 @@ export const createDemoAdapter = (config) => {
     const url = new URL(config.url || "/", "http://demo.local");
     const path = decodeURIComponent(url.pathname);
     const email = url.searchParams.get("email");
+    const requestData = parseRequestData(config);
     let data = {};
 
     if (method === "get" && path === "/users") data = demoUsers;
@@ -137,13 +176,28 @@ export const createDemoAdapter = (config) => {
     } else if (method === "get" && path === "/myParcels") {
         data = demoParcels.filter((parcel) => !email || parcel.email === email);
     } else if (method === "get" && path === "/myDeliveryList") {
-        data = demoParcels.filter((parcel) => parcel.deliveryManId === "demo-driver");
+        const driver = demoUsers.find((user) =>
+            user.email.toLowerCase() === email?.trim().toLowerCase()
+        );
+        data = demoParcels.filter((parcel) =>
+            parcel.deliveryManId === (driver?._id || "demo-driver")
+        );
     } else if (method === "get" && path === "/deliveryMenStat") {
-        data = [{
-            ...demoUsers[2],
-            parcelCount: 2,
-            averageReview: 4.8,
-        }];
+        data = demoUsers
+            .filter((user) => user.role === "DeliveryMen")
+            .map((user) => {
+                const personReviews = demoFeedback.filter((review) => review.deliveryMenId === user._id);
+                const averageReview = personReviews.length
+                    ? personReviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / personReviews.length
+                    : 4.8;
+                return {
+                    ...user,
+                    parcelCount: demoParcels.filter((parcel) =>
+                    parcel.deliveryManId === user._id && parcel.status === "Delivered"
+                ).length,
+                    averageReview,
+                };
+            });
     } else if (method === "get" && path === "/topDeliveryMen") {
         data = [{ ...demoUsers[2], parcelCount: 2, averageReview: 4.8 }];
     } else if (method === "get" && path === "/adminDashboardStats") {
@@ -172,7 +226,12 @@ export const createDemoAdapter = (config) => {
     } else if (method === "get" && path === "/chartData") {
         data = [];
     } else if (method === "get" && path === "/feedback") {
-        data = demoFeedback;
+        const driver = demoUsers.find((user) =>
+            user.email.toLowerCase() === email?.trim().toLowerCase()
+        );
+        data = demoFeedback.filter((review) =>
+            review.deliveryMenId === (driver?._id || "demo-driver")
+        );
     } else if (method === "post" && path === "/feedback") {
         let review = {};
         try {
@@ -185,9 +244,12 @@ export const createDemoAdapter = (config) => {
         const newReview = {
             ...review,
             _id: `demo-review-${Date.now()}`,
-            deliveryMenId: "demo-driver",
+            deliveryMenId: demoUsers.some((user) => user._id === review.deliveryMenId)
+                ? review.deliveryMenId
+                : "demo-driver",
         };
         demoFeedback.unshift(newReview);
+        saveDemoData();
         data = { insertedId: newReview._id };
     } else if (method === "get" && path.startsWith("/payments/")) {
         data = [];
@@ -195,6 +257,163 @@ export const createDemoAdapter = (config) => {
         data = { token: "demo-token" };
     } else if (method === "post" && path === "/create-payment-intent") {
         data = { clientSecret: "demo-secret" };
+    } else if (method === "post" && path === "/users") {
+        const name = String(requestData.name || "").trim();
+        const normalizedEmail = String(requestData.email || "").trim().toLowerCase();
+        if (!name || !normalizedEmail) {
+            data = { message: "Enter a valid name and email address." };
+        } else if (demoUsers.some((user) => user.email.toLowerCase() === normalizedEmail)) {
+            data = { message: "An account with this email already exists." };
+        } else {
+            const role = ["User", "DeliveryMen"].includes(requestData.role)
+                ? requestData.role
+                : "User";
+            const id = role === "DeliveryMen"
+                ? `demo-driver-${Date.now()}`
+                : `demo-user-${Date.now()}`;
+            demoUsers.unshift({
+                _id: id,
+                name,
+                email: normalizedEmail,
+                role,
+                image: `https://i.pravatar.cc/160?img=${role === "DeliveryMen" ? 59 : 32}`,
+                phoneNumber: "",
+            });
+            saveDemoData();
+            data = { insertedId: id };
+        }
+    } else if (method === "patch" && /^\/users\/[^/]+$/.test(path)) {
+        const id = decodeURIComponent(path.split("/").pop());
+        const user = demoUsers.find((item) => item._id === id);
+        if (!user) {
+            data = { modifiedCount: 0 };
+        } else {
+            const name = String(requestData.name || "").trim();
+            const email = String(requestData.email || "").trim().toLowerCase();
+            if (name) user.name = name;
+            if (email) user.email = email;
+            saveDemoData();
+            data = { modifiedCount: 1 };
+        }
+    } else if (method === "patch" && /^\/users\/admin\/[^/]+$/.test(path)) {
+        const id = decodeURIComponent(path.split("/").pop());
+        const user = demoUsers.find((item) => item._id === id);
+        if (user) {
+            user.role = user.role === "Admin" ? "User" : "Admin";
+            saveDemoData();
+            data = { modifiedCount: 1 };
+        } else {
+            data = { modifiedCount: 0 };
+        }
+    } else if (method === "delete" && /^\/users\/[^/]+$/.test(path)) {
+        const id = decodeURIComponent(path.split("/").pop());
+        const index = demoUsers.findIndex((item) => item._id === id);
+        if (index < 0) {
+            data = { deletedCount: 0 };
+        } else {
+            const removed = demoUsers[index];
+            demoUsers.splice(index, 1);
+            let releasedAssignments = 0;
+            demoParcels.forEach((parcel) => {
+                if (parcel.deliveryManId === removed._id) {
+                    parcel.deliveryManId = "";
+                    parcel.deliveryPersonName = "";
+                    releasedAssignments += 1;
+                }
+            });
+            saveDemoData();
+            data = { deletedCount: 1, releasedAssignments };
+        }
+    } else if (method === "post" && path === "/parcels") {
+        const prefix = String(requestData.bookingDate || dateAgo(0)).replaceAll("-", "").slice(-8);
+        const parcelId = `DD${prefix}${demoParcels.length + 1}`;
+        demoParcels.unshift({
+            ...requestData,
+            _id: parcelId,
+            status: requestData.status || "pending",
+            paymentStatus: requestData.paymentStatus || "awaiting_payment",
+        });
+        saveDemoData();
+        data = { insertedId: parcelId };
+    } else if (method === "patch" && /^\/parcels\/[^/]+$/.test(path)) {
+        const id = decodeURIComponent(path.split("/").pop());
+        const parcel = demoParcels.find((item) => item._id === id);
+        if (!parcel) {
+            data = { modifiedCount: 0 };
+        } else {
+            Object.assign(parcel, requestData);
+            saveDemoData();
+            data = { modifiedCount: 1 };
+        }
+    } else if (method === "delete" && /^\/parcels\/[^/]+$/.test(path)) {
+        const id = decodeURIComponent(path.split("/").pop());
+        const index = demoParcels.findIndex((item) => item._id === id);
+        if (index < 0) {
+            data = { deletedCount: 0 };
+        } else {
+            demoParcels.splice(index, 1);
+            saveDemoData();
+            data = { deletedCount: 1 };
+        }
+    } else if (method === "post" && path === "/parcels/bulk-update") {
+        const parcelIds = new Set(requestData.parcelIds || []);
+        let matchedCount = 0;
+        demoParcels.forEach((parcel) => {
+            if (!parcelIds.has(parcel._id)) return;
+            matchedCount += 1;
+            if (requestData.action === "status") {
+                parcel.status = requestData.status;
+                if (requestData.paymentStatus) parcel.paymentStatus = requestData.paymentStatus;
+            } else if (requestData.action === "assignment") {
+                parcel.deliveryManId = requestData.deliveryManId;
+                parcel.assignedDate = requestData.assignedDate;
+                const person = demoUsers.find((user) => user._id === requestData.deliveryManId);
+                parcel.deliveryPersonName = person?.name || "";
+            } else if (requestData.action === "payment") {
+                parcel.paymentMethod = requestData.paymentOption;
+                parcel.paymentStatus = requestData.paymentOption;
+            }
+        });
+        saveDemoData();
+        data = { matchedCount, modifiedCount: matchedCount };
+    } else if (method === "post" && path === "/deliveryAssign") {
+        const parcel = demoParcels.find((item) => item._id === requestData.parcelId);
+        if (parcel) {
+            parcel.deliveryManId = requestData.deliveryManId;
+            parcel.assignedDate = requestData.assignedDate;
+            parcel.status = requestData.status || parcel.status;
+            parcel.deliveryPersonName = demoUsers.find((user) =>
+                user._id === requestData.deliveryManId
+            )?.name || "";
+            saveDemoData();
+            data = { modifiedCount: 1 };
+        } else {
+            data = { modifiedCount: 0 };
+        }
+    } else if (method === "patch" && path === "/parcelStatus") {
+        const parcel = demoParcels.find((item) => item._id === requestData.parcelId);
+        if (parcel) {
+            parcel.status = requestData.status;
+            if (requestData.paymentStatus) parcel.paymentStatus = requestData.paymentStatus;
+            saveDemoData();
+            data = { modifiedCount: 1 };
+        } else {
+            data = { modifiedCount: 0 };
+        }
+    } else if (method === "post" && /^\/parcels\/[^/]+\/checkout$/.test(path)) {
+        const id = path.split("/")[2];
+        const parcel = demoParcels.find((item) => item._id === id);
+        if (parcel) {
+            parcel.paymentMethod = requestData.method;
+            parcel.paymentStatus = requestData.method;
+            saveDemoData();
+            data = { parcelId: id, paymentMethod: requestData.method };
+        } else {
+            data = { message: "Parcel not found." };
+        }
+    } else if (method === "post" && path === "/payments") {
+        saveDemoData();
+        data = { paymentResult: { insertedId: `demo-payment-${Date.now()}` } };
     } else {
         data = { modifiedCount: 1, insertedId: "demo-result" };
     }
