@@ -199,9 +199,32 @@ export const createDemoAdapter = (config) => {
                 };
             });
     } else if (method === "get" && path === "/topDeliveryMen") {
-        data = [{ ...demoUsers[2], parcelCount: 2, averageReview: 4.8 }];
+        data = demoUsers
+            .filter((user) => user.role === "DeliveryMen")
+            .map((user) => {
+                const reviews = demoFeedback.filter((review) => review.deliveryMenId === user._id);
+                return {
+                    ...user,
+                    parcelCount: demoParcels.filter((parcel) =>
+                        parcel.deliveryManId === user._id && parcel.status === "Delivered"
+                    ).length,
+                    averageReview: reviews.length
+                        ? reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length
+                        : 4.8,
+                };
+            })
+            .sort((first, second) => second.averageReview - first.averageReview)
+            .slice(0, 6);
     } else if (method === "get" && path === "/adminDashboardStats") {
         const dates = Array.from({ length: 14 }, (_, index) => dateAgo(13 - index));
+        const bookingsByDate = dates.map((date) =>
+            demoParcels.filter((parcel) => parcel.bookingDate === date).length
+        );
+        const deliveriesByDate = dates.map((date) =>
+            demoParcels.filter((parcel) =>
+                parcel.status === "Delivered" && parcel.bookingDate === date
+            ).length
+        );
         data = {
             summary: {
                 totalParcels: demoParcels.length,
@@ -209,18 +232,37 @@ export const createDemoAdapter = (config) => {
                 cancelled: demoParcels.filter((parcel) => parcel.status === "Cancelled").length,
                 active: demoParcels.filter((parcel) => parcel.status === "pending" || parcel.status === "On The Way").length,
                 unassignedParcels: demoParcels.filter((parcel) => !parcel.deliveryManId).length,
-                customerCount: 1,
-                deliveryPeopleCount: 1,
-                averageRating: 4.8,
-                deliverySuccessRate: 100,
-                averageParcelPrice: demoParcels.reduce((sum, parcel) => sum + parcel.price, 0) / demoParcels.length,
+                customerCount: demoUsers.filter((user) => user.role === "User").length,
+                deliveryPeopleCount: demoUsers.filter((user) => user.role === "DeliveryMen").length,
+                averageRating: (() => {
+                    const ratings = demoFeedback
+                        .map((review) => Number(review.rating))
+                        .filter(Number.isFinite);
+                    return ratings.length
+                        ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length
+                        : null;
+                })(),
+                deliverySuccessRate: (() => {
+                    const eligible = demoParcels.filter((parcel) => parcel.status !== "Cancelled").length;
+                    const delivered = demoParcels.filter((parcel) => parcel.status === "Delivered").length;
+                    return eligible ? (delivered / eligible) * 100 : 0;
+                })(),
+                averageParcelPrice: demoParcels.length
+                    ? demoParcels.reduce((sum, parcel) => sum + (Number(parcel.price) || 0), 0) / demoParcels.length
+                    : 0,
             },
             chartData: {
                 dates,
-                bookingTrends: dates.map((_, index) => index === 12 ? 2 : index === 10 ? 1 : 0),
-                deliveryTrends: dates.map((_, index) => index === 6 ? 1 : 0),
-                bookings: [],
-                deliveries: [],
+                bookingTrends: bookingsByDate,
+                deliveryTrends: deliveriesByDate,
+                bookings: dates.map((date, index) => ({
+                    date,
+                    count: bookingsByDate[index],
+                })),
+                deliveries: dates.map((date, index) => ({
+                    date,
+                    count: deliveriesByDate[index],
+                })),
             },
         };
     } else if (method === "get" && path === "/chartData") {
