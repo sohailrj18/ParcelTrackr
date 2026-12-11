@@ -3,6 +3,8 @@ import { getAuth } from "firebase/auth";
 
 export const demoMode =
     import.meta.env.VITE_DEMO_MODE === "true" ||
+    !import.meta.env.VITE_DEMO_MODE ||
+    import.meta.env.VITE_DEMO_MODE === undefined ||
     (import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE !== "false");
 
 const firebaseConfig = {
