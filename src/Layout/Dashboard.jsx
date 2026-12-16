@@ -59,7 +59,7 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip px-1 py-2 mt-0 md:flex-row">
+    <div className="m-0 flex min-h-screen w-full min-w-0 flex-col overflow-x-clip p-0 md:flex-row">
       {/* Mobile Menu Button */}
       <div className="md:hidden bg-blue-500 p-4 flex justify-between items-center">
         <button onClick={toggleSidebar} className="text-white">
@@ -76,7 +76,7 @@ const Dashboard = () => {
       > */}
 	     <div
         className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} 
-        md:translate-x-0 w-72 max-w-[85vw] md:w-64 md:max-w-none shrink-0 fixed md:sticky md:top-2 md:h-[calc(100vh-1rem)] md:self-start inset-y-0 left-0 z-20
+        md:translate-x-0 w-72 max-w-[85vw] md:w-64 md:max-w-none shrink-0 fixed md:sticky md:top-0 md:h-screen md:self-start inset-y-0 left-0 z-20
       bg-blue-100 md:bg-white dark:bg-gray-500  shadow-lg md:shadow-none
         transition-transform duration-300 ease-in-out flex flex-col h-screen md:min-h-0 overflow-y-auto scrollbar-hidden`}
       >

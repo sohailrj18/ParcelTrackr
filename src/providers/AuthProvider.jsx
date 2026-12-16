@@ -89,6 +89,7 @@ useEffect(()=>{
         setLoading(true);
         if (demoMode) {
             try {
+                const normalizedPassword = String(password || "").trim();
                 const accounts = {
                     "admin@demo.parceltrackr.test": {
                         password: "demo123",
@@ -135,7 +136,7 @@ useEffect(()=>{
                         console.warn("Demo user API unavailable; using built-in demo accounts.", error);
                     }
                 }
-                if (!account || account.password !== password) {
+                if (!account || account.password !== normalizedPassword) {
                     throw new Error("Invalid demo account or password.");
                 }
                 const demoUser = {

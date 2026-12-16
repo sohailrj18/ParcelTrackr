@@ -94,7 +94,7 @@ const Navbar = () => {
   );
   return (
     <div className="w-full bg-blue-300 dark:bg-gray-800 top-0 z-50 sticky shadow-md">
-      <div className="navbar md:w-3/4 mx-auto text-white ">
+      <div className="navbar w-full px-3 text-white">
         <div className="navbar-start">
           <div className="dropdown">
             <label tabIndex={0} className="btn btn-ghost lg:hidden">

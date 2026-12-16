@@ -1,138 +1,51 @@
-const seedDemoUsers = [
-    {
-        _id: "demo-admin",
-        name: "Demo Administrator",
-        email: "admin@demo.parceltrackr.test",
-        role: "Admin",
-        image: "https://i.pravatar.cc/160?img=12",
-        phoneNumber: "206-555-0100",
-    },
-    {
-        _id: "demo-customer",
-        name: "Demo Customer",
-        email: "customer@demo.parceltrackr.test",
-        role: "User",
-        image: "https://i.pravatar.cc/160?img=32",
-        phoneNumber: "206-555-0101",
-    },
-    {
-        _id: "demo-driver",
-        name: "Demo Driver",
-        email: "driver@demo.parceltrackr.test",
-        role: "DeliveryMen",
-        image: "https://i.pravatar.cc/160?img=59",
-        phoneNumber: "206-555-0102",
-    },
-];
-
-const today = new Date();
+const DEMO_STORAGE_KEY = "parceltrackr-live-demo-data-v2";
 const dateAgo = (days) => {
-    const date = new Date(today);
+    const date = new Date();
     date.setDate(date.getDate() - days);
-    return date.toISOString().slice(0, 10);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
-const seedDemoParcels = [
-    {
-        _id: "DD001",
-        name: "Demo Customer",
-        email: "customer@demo.parceltrackr.test",
-        receiverName: "Alex Taylor",
-        phoneNumber: "206-555-0101",
-        receiverPhoneNumber: "206-555-0201",
-        deliveryAddress: "12 Lakeview Road, Seattle, WA",
-        parcelType: "Documents",
-        parcelWeight: 1.2,
-        price: 60,
-        bookingDate: dateAgo(2),
-        requestedDeliveryDate: dateAgo(-1),
-        assignedDate: dateAgo(-1),
-        deliveryManId: "demo-driver",
-        deliveryPersonName: "Demo Driver",
-        status: "On The Way",
-        paymentStatus: "paid",
-        paymentMethod: "card",
-    },
-    {
-        _id: "DD002",
-        name: "Demo Customer",
-        email: "customer@demo.parceltrackr.test",
-        receiverName: "Sam Rivera",
-        phoneNumber: "206-555-0101",
-        receiverPhoneNumber: "206-555-0202",
-        deliveryAddress: "84 Pine Street, Portland, OR",
-        parcelType: "Electronics",
-        parcelWeight: 2.5,
-        price: 125,
-        bookingDate: dateAgo(4),
-        requestedDeliveryDate: dateAgo(1),
-        deliveryManId: "",
-        status: "pending",
-        paymentStatus: "awaiting_payment",
-        paymentMethod: "",
-    },
-    {
-        _id: "DD003",
-        name: "Demo Customer",
-        email: "customer@demo.parceltrackr.test",
-        receiverName: "Jamie Chen",
-        phoneNumber: "206-555-0101",
-        receiverPhoneNumber: "206-555-0203",
-        deliveryAddress: "220 Market Avenue, San Francisco, CA",
-        parcelType: "Books",
-        parcelWeight: 3,
-        price: 150,
-        bookingDate: dateAgo(8),
-        requestedDeliveryDate: dateAgo(6),
-        assignedDate: dateAgo(6),
-        deliveryManId: "demo-driver",
-        deliveryPersonName: "Demo Driver",
-        status: "Delivered",
-        paymentStatus: "paid",
-        paymentMethod: "cash_on_delivery",
-    },
-];
+let demoUsers = [];
+let demoParcels = [];
+let demoFeedback = [];
+let demoPayments = [];
+let demoDataPromise;
 
-const seedDemoFeedback = [
-    {
-        _id: "demo-review-1",
-        user_name: "Demo Customer",
-        user_image: "https://i.pravatar.cc/160?img=32",
-        rating: 5,
-        feedback: "Fast, friendly, and the parcel arrived safely.",
-        deliveryMenId: "demo-driver",
-        feedbackDate: dateAgo(1),
-    },
-    {
-        _id: "demo-review-2",
-        user_name: "Jamie Chen",
-        user_image: "https://i.pravatar.cc/160?img=47",
-        rating: 4,
-        feedback: "Great delivery experience.",
-        deliveryMenId: "demo-driver",
-        feedbackDate: dateAgo(3),
-    },
-];
-
-const DEMO_STORAGE_KEY = "parceltrackr-live-demo-data";
-
-const readDemoData = () => {
+const readDemoData = (seedData) => {
     if (typeof localStorage === "undefined") {
-        return { users: seedDemoUsers, parcels: seedDemoParcels, feedback: seedDemoFeedback };
+        return {
+            users: seedData.users,
+            parcels: seedData.parcels,
+            feedback: seedData.feedback,
+            payments: seedData.payments || [],
+        };
     }
     try {
         const saved = JSON.parse(localStorage.getItem(DEMO_STORAGE_KEY));
-        if (saved?.users && saved?.parcels && saved?.feedback) return saved;
+        if (saved?.users && saved?.parcels && saved?.feedback && saved?.payments) return saved;
     } catch (error) {
         console.error("Could not read saved demo data.", error);
     }
-    return { users: seedDemoUsers, parcels: seedDemoParcels, feedback: seedDemoFeedback };
+    return {
+        users: seedData.users,
+        parcels: seedData.parcels,
+        feedback: seedData.feedback,
+        payments: seedData.payments || [],
+    };
 };
 
-const savedDemoData = readDemoData();
-let demoUsers = savedDemoData.users;
-let demoParcels = savedDemoData.parcels;
-let demoFeedback = savedDemoData.feedback;
+const ensureDemoData = () => {
+    if (!demoDataPromise) {
+        demoDataPromise = import("../data/demo-seed.json").then(({ default: seedData }) => {
+            const savedDemoData = readDemoData(seedData);
+            demoUsers = savedDemoData.users;
+            demoParcels = savedDemoData.parcels;
+            demoFeedback = savedDemoData.feedback;
+            demoPayments = savedDemoData.payments;
+        });
+    }
+    return demoDataPromise;
+};
 
 const saveDemoData = () => {
     if (typeof localStorage === "undefined") return;
@@ -140,6 +53,7 @@ const saveDemoData = () => {
         users: demoUsers,
         parcels: demoParcels,
         feedback: demoFeedback,
+        payments: demoPayments,
     }));
 };
 
@@ -152,12 +66,13 @@ const parseRequestData = (config) => {
     }
 };
 
-export const demoData = {
-    users: demoUsers,
-    parcels: demoParcels,
+export const loadDemoParcel = async (id) => {
+    await ensureDemoData();
+    return demoParcels.find((parcel) => parcel._id === id) || {};
 };
 
-export const createDemoAdapter = (config) => {
+export const createDemoAdapter = async (config) => {
+    await ensureDemoData();
     const method = (config.method || "get").toLowerCase();
     const url = new URL(config.url || "/", "http://demo.local");
     const path = decodeURIComponent(url.pathname);
@@ -294,7 +209,8 @@ export const createDemoAdapter = (config) => {
         saveDemoData();
         data = { insertedId: newReview._id };
     } else if (method === "get" && path.startsWith("/payments/")) {
-        data = [];
+        const paymentEmail = path.slice("/payments/".length);
+        data = demoPayments.filter((payment) => payment.email === paymentEmail);
     } else if (method === "post" && path === "/jwt") {
         data = { token: "demo-token" };
     } else if (method === "post" && path === "/create-payment-intent") {
@@ -454,8 +370,13 @@ export const createDemoAdapter = (config) => {
             data = { message: "Parcel not found." };
         }
     } else if (method === "post" && path === "/payments") {
+        const payment = {
+            ...requestData,
+            _id: `demo-payment-${Date.now()}`,
+        };
+        demoPayments.unshift(payment);
         saveDemoData();
-        data = { paymentResult: { insertedId: `demo-payment-${Date.now()}` } };
+        data = { paymentResult: { insertedId: payment._id } };
     } else {
         data = { modifiedCount: 1, insertedId: "demo-result" };
     }

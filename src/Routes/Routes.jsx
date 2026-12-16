@@ -6,6 +6,8 @@ import PrivateRoute from "./PrivatRoute";
 import AdminRoute from "./AdminRoute";
 import DeliveryMenRoute from "./DeliveryMenRoute";
 import { API_BASE_URL } from "../config/api";
+import { demoMode } from "../Firebase/firebase.config";
+import { loadDemoParcel } from "../config/demo-api";
 
 const Home = lazy(() => import("../pages/Home/Home/Home"));
 const Dashboard = lazy(() => import("../Layout/Dashboard"));
@@ -30,6 +32,13 @@ const lazyPage = (element) => (
     {element}
   </Suspense>
 );
+
+const loadParcel = ({ params }) => {
+  if (demoMode) {
+    return loadDemoParcel(params.id);
+  }
+  return fetch(`${API_BASE_URL}/parcels/${encodeURIComponent(params.id)}`);
+};
 
 export const router = createBrowserRouter([
   {
@@ -78,8 +87,7 @@ export const router = createBrowserRouter([
       {
         path: "updateParcels/:id",
         element: lazyPage(<UpdateParcel />),
-        loader: ({ params }) =>
-          fetch(`${API_BASE_URL}/parcels/${params.id}`),
+        loader: loadParcel,
       },
       {
         path: "myProfile",
@@ -88,8 +96,7 @@ export const router = createBrowserRouter([
       {
         path: "payments/:id",
         element: lazyPage(<Payment />),
-        loader: ({ params }) =>
-          fetch(`${API_BASE_URL}/parcels/${params.id}`),
+        loader: loadParcel,
       },
       { path: "paymenthistory", element: lazyPage(<PaymentHistory />) },
 

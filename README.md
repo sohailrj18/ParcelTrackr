@@ -5,9 +5,9 @@ An advanced and dynamic Parcel Management System built using the MERN stack. Thi
 ## Live Site URL
 [Deploy on Vercel](https://vercel.com/new)
 
-## Admin Credentials
-- **Username:** admin5@gmail.com
-- **Password:** admin5#Ache
+## Demo Login
+- **Admin:** `admin@demo.parceltrackr.test`
+- **Password:** `demo123`
 
 ---
 
@@ -126,14 +126,12 @@ cd parcel-management-system
 npm install
 ```
 
-#### 3️⃣ Set up the local demo environment (copy `.env.example` to `.env`)
-
-#### 4️⃣ Start the demo API in one terminal
+#### 3️⃣ Optionally configure local environment
 ```sh
-npm run demo:api
+copy .env.example .env
 ```
 
-#### 5️⃣ Start the frontend in another terminal
+#### 4️⃣ Start the frontend
 ```sh
 npm run dev
 ```
@@ -142,12 +140,10 @@ npm run dev
 
 ## Local Demo Data
 
-Demo mode is enabled by default, so Firebase credentials and MongoDB are not
-needed to preview the site. Optionally copy `.env.example` to `.env` to configure
-the API URL. Run `npm run demo:api` and `npm run dev` in separate terminals, then open
-the Vite URL (usually `http://localhost:5173`).
-If the API source changes while it is running, restart `npm run demo:api` so the
-server loads the updated routes.
+Demo mode is enabled by default, so Firebase, MongoDB, and a separate API server
+are not needed. The frontend loads its baseline records from
+`src/data/demo-seed.json`; this file is bundled into the site at build time.
+Run `npm run dev` and open the Vite URL (usually `http://localhost:5173`).
 
 Use any of these accounts on the login page (password for each is `demo123`):
 
@@ -157,40 +153,35 @@ Use any of these accounts on the login page (password for each is `demo123`):
 | Customer | `customer@demo.parceltrackr.test` |
 | Delivery person | `driver@demo.parceltrackr.test` |
 
-The demo API creates a randomized sample database with 100,000 parcels, 4,000
-customers, and 500 delivery people, with parcel ownership and delivery assignments
-randomly distributed across those accounts. The data is saved to
-`server/data/demo-db.json`. Changes made through the demo site are saved there and
-survive restarts. Older demo databases are expanded to this sample size on startup.
-Stop the API and delete that file to generate a fresh dataset.
-The demo API is for local development only and must not be exposed publicly.
+The bundled seed contains 400 customers, 50 delivery people, and 670 parcels with
+varied addresses, parcel types, weights, prices, payment states, and statuses.
+It includes delivered and cancelled parcels dated on the seed day. Names,
+addresses, phone numbers, and Gmail/Outlook-style emails are synthetic and are
+not contact details for real customers.
 
-To customize demo names and other saved sample values, stop the demo API and edit
-`server/data/demo-db.json`. User profile names are in the `users` array; parcel
-sender names are stored separately in each parcel's `name` field. The initial
-sample names are generated from the `names` list in `server/demo-api.mjs`.
-Admins can also edit user names and email addresses in the All Users page. In demo
-mode, admins can add customer or delivery-person accounts and delete accounts from
-the All Users page. New demo accounts can sign in with the password `demo123`.
-Deleting a delivery person releases their active parcel assignments; parcel and
-payment history is retained. Changing an email updates matching parcel and payment
-records, and that account can sign in using the new email with the demo password
-`demo123`.
+In demo mode, changes are saved in that browser's local storage. A static Vercel
+deployment therefore works without a database or API, but changes are not shared
+between visitors or devices. To reset local changes, clear the browser storage
+entry `parceltrackr-live-demo-data-v2`. To edit the baseline dataset, update
+`src/data/demo-seed.json` and redeploy. Admins can add or remove demo accounts;
+new accounts use the password `demo123`.
 
 Demo parcel IDs use `DDMMYYYYNN` (for example, `0911202601` means the first parcel
 booked on November 9, 2026). The sequence restarts each day and increases for
-each new parcel booked that day. Existing demo IDs are converted to this format
-when the demo API starts.
+each new parcel booked that day.
 
 ## Production Configuration
 
-The demo API and its JSON file are for local development only. A live deployment
-needs a publicly reachable production API backed by a shared database. The API
-must not use `server/demo-api.mjs` or `server/data/demo-db.json`. Set
-`VITE_API_URL` to that API's base URL in the frontend hosting build environment.
-Do not set it to `localhost` for a public deployment: that points to each
-visitor's own computer. The API URL must be available over HTTPS and implement
-the routes used by this frontend.
+For a static demo deployment on Vercel, set `VITE_DEMO_MODE=true` in the
+project's build environment. The bundled JSON seed is used directly, so no
+database, API URL, or server process is required. This mode is for showcasing
+the app with synthetic data, not for shared customer accounts or synchronized
+changes.
+
+For a real production service with shared accounts and data, set
+`VITE_DEMO_MODE=false` and provide a publicly reachable API backed by a shared
+database. Set `VITE_API_URL` to that API's HTTPS base URL in the hosting build
+environment; never use `localhost` for a public deployment.
 
 Production builds use real Firebase authentication. Fill in the Firebase Web App
 values from your Firebase project settings:
@@ -207,9 +198,8 @@ VITE_FIREBASE_APP_ID=your_firebase_app_id
 ```
 
 Restart the Vite development server after changing `.env`. These `VITE_` values
-are included in the client bundle, so do not put server secrets in them.
-Demo mode is only enabled during local development; production builds require
-`VITE_API_URL` and use Firebase authentication. In Firebase mode, changing the email in the users database does not by itself
+are included in the client bundle, so do not put server secrets in them. In
+Firebase mode, changing the email in the users database does not by itself
 change the Firebase Authentication email; the production API and account flow
 must update both records.
 

@@ -75,6 +75,16 @@ const Login = () => {
                                         type="button"
                                         className="btn btn-xs"
                                         onClick={() => {
+                                            setEmail("admin@demo.parceltrackr.test");
+                                            setPassword("demo123");
+                                        }}
+                                    >
+                                        Use admin account
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-xs"
+                                        onClick={() => {
                                             setEmail("customer@demo.parceltrackr.test");
                                             setPassword("demo123");
                                         }}
